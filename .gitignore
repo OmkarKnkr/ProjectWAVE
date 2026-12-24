@@ -5,8 +5,12 @@
 __pycache__/
 *.py[cod]
 
-# IDE settings
+# IDE
 .vscode/
+
+# Testing
+.pytest_cache/
+.coverage
 
 # OS files
 .DS_Store

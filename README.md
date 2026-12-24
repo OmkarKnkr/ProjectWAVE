@@ -104,7 +104,7 @@ ProjectWAVE/
 - [x] Multiple-reflection simulation
 - [x] Voltage heatmap visualisation
 - [x] Interactive simulation controls
-- [ ] Automated unit testing
+- [x] Automated unit testing
 - [ ] Support for lossy transmission lines
 - [ ] Frequency-domain analysis
 - [ ] Improved waveform and signal configuration

@@ -109,6 +109,23 @@ class TransmissionLineSimulation:
         source_reflection_coefficient,
         max_reflections=5
     ):
+        if not np.isfinite(load_reflection_coefficient):
+            raise ValueError("Load reflection coefficient must be finite.")
+
+        if abs(load_reflection_coefficient) > 1:
+            raise ValueError("Load reflection coefficient magnitude cannot exceed 1.")
+
+        if not np.isfinite(source_reflection_coefficient):
+            raise ValueError("Source reflection coefficient must be finite.")
+
+        if abs(source_reflection_coefficient) > 1:
+            raise ValueError("Source reflection coefficient magnitude cannot exceed 1.")
+
+        if not isinstance(max_reflections, int) or isinstance(max_reflections, bool):
+            raise ValueError("Maximum reflections must be an integer.")
+
+        if max_reflections < 0:
+            raise ValueError("Maximum reflections cannot be negative.")
         
         vp = self.line.propagation_velocity()
         length = self.line.length

@@ -1,14 +1,16 @@
-from core.transmission_line import TransmissionLine
-from core.reflections import (
+from src.core.transmission_line import TransmissionLine
+from src.core.reflections import (
     load_reflection_coefficient,
     source_reflection_coefficient
 )
-from core.simulation import TransmissionLineSimulation
-from visualization.plotting import (
+from src.core.simulation import TransmissionLineSimulation
+
+from src.visualization.plotting import (
     plot_voltage_profile,
     plot_voltage_heatmap
 )
-from visualization.interactive import launch_interactive_simulator
+
+from src.visualization.interactive import launch_interactive_simulator
 
 # --------------------------------------------------
 # 1. Define the transmission line

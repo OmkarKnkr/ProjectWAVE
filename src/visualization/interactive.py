@@ -1,16 +1,15 @@
-
 import matplotlib.pyplot as plt
 import numpy as np
 import math
 
 from matplotlib.widgets import Slider, Button, TextBox
 
-from core.transmission_line import TransmissionLine
-from core.reflections import (
+from src.core.transmission_line import TransmissionLine
+from src.core.reflections import (
     load_reflection_coefficient,
     source_reflection_coefficient
 )
-from core.simulation import TransmissionLineSimulation
+from src.core.simulation import TransmissionLineSimulation
 
 
 def launch_interactive_simulator():
@@ -281,4 +280,29 @@ def launch_interactive_simulator():
     # --------------------------------------------------
 
     plt.show()
+
+    return {
+        "figure": fig,
+        "axis": ax,
+        "update_button": update_button,
+        "update_simulation": update_simulation,
+
+        "sliders": {
+            "source": source_slider,
+            "load": load_slider,
+            "amplitude": amplitude_slider,
+            "pulse_center": pulse_center_slider,
+            "pulse_width": pulse_width_slider,
+            "length": length_slider
+        },
+
+        "textboxes": {
+            "source": source_text,
+            "load": load_text,
+            "amplitude": amplitude_text,
+            "pulse_center": center_text,
+            "pulse_width": width_text,
+            "length": length_text
+        }
+    }
 
