@@ -11,7 +11,7 @@ from src.visualization.plotting import (
 )
 
 from src.visualization.interactive import launch_interactive_simulator
-
+import numpy as np
 # --------------------------------------------------
 # 1. Define the transmission line
 # --------------------------------------------------
@@ -112,3 +112,32 @@ plot_voltage_profile(simulation, 180)
 plot_voltage_heatmap(simulation)
 
 launch_interactive_simulator()
+# --------------------------------------------------
+# 9. Simulate lossy transmission line propagation
+# --------------------------------------------------
+
+lossy_simulation = TransmissionLineSimulation(
+    line=line,
+    spatial_points=101,
+    time_steps=500,
+    time_step=1e-9
+)
+
+lossy_simulation.create_grid()
+
+lossy_voltage = lossy_simulation.generate_lossy_propagation(
+    resistance=10,
+    inductance=250e-9,
+    conductance=1e-6,
+    capacitance=100e-12,
+    amplitude=2.0,
+    pulse_center=10e-9,
+    pulse_width=3e-9,
+    padding_factor=4
+)
+
+print("\nLossy Transmission Line:")
+print("Maximum input voltage:", np.max(np.abs(lossy_voltage[:, 0])))
+print("Maximum output voltage:", np.max(np.abs(lossy_voltage[:, -1])))
+
+plot_voltage_heatmap(lossy_simulation)

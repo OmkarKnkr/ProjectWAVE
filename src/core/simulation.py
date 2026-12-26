@@ -1,4 +1,5 @@
 import numpy as np
+from src.core.frequency_domain import propagate_signal
 
 class TransmissionLineSimulation:
 
@@ -169,3 +170,52 @@ class TransmissionLineSimulation:
         self.voltage = total_voltage
 
         return total_voltage
+
+    def generate_lossy_propagation(
+        self,
+        resistance,
+        inductance,
+        conductance,
+        capacitance,
+        amplitude=1.0,
+        pulse_center=10e-9,
+        pulse_width=3e-9,
+        padding_factor=4
+    ):
+
+        if not np.isfinite(amplitude) or not np.isfinite(pulse_center):
+            raise ValueError("Pulse parameters must be finite.")
+
+        if not np.isfinite(pulse_width) or pulse_width <= 0:
+            raise ValueError("Pulse width must be positive and finite.")
+
+        # Generate the input Gaussian pulse.
+        input_signal = amplitude * np.exp(
+            -0.5 * ((self.t - pulse_center) / pulse_width) ** 2
+        )
+
+        # Create the voltage matrix.
+        self.voltage = np.zeros(
+            (self.time_steps, self.spatial_points)
+        )
+
+        # Propagate the signal to each spatial position.
+        for index, position in enumerate(self.x):
+
+            propagated_signal = propagate_signal(
+                input_signal,
+                self.time_step,
+                resistance,
+                inductance,
+                conductance,
+                capacitance,
+                position,
+                padding_factor
+            )
+
+            # Store the portion corresponding to the simulation time window.
+            self.voltage[:, index] = propagated_signal[:self.time_steps]
+
+        self.incident_voltage = self.voltage
+
+        return self.voltage
