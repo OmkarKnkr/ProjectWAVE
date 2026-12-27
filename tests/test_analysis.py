@@ -8,8 +8,7 @@ from src.core.analysis import (
     calculate_reflected_voltage,
     calculate_load_voltage
 )
-
-
+from src.core.analysis import estimate_signal_duration
 # VSWR tests
 
 def test_vswr_matched_line():
@@ -225,3 +224,210 @@ def test_estimate_gaussian_duration_amplitude_scaling():
     )
 
     assert original_duration == scaled_duration
+
+
+def test_signal_duration_dc_offset_diagnostic():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    gaussian = np.exp(
+        -0.5 * ((time - 15e-9) / 2e-9) ** 2
+    )
+
+    test_signals = [
+        ("Original Gaussian", gaussian),
+        ("Gaussian + 0.001 DC", gaussian + 0.001),
+        ("Gaussian + 0.01 DC", gaussian + 0.01),
+        ("Gaussian + 0.1 DC", gaussian + 0.1),
+        ("Constant DC", np.full_like(gaussian, 0.1))
+    ]
+
+    tolerance = 1e-4
+
+    print("\nDC offset duration diagnostic")
+
+    for name, signal in test_signals:
+        duration = estimate_signal_duration(
+            signal=signal,
+            time_step=time_step,
+            tolerance=tolerance
+        )
+
+        print(
+            f"\n{name}"
+            f"\nPeak amplitude: {np.max(np.abs(signal)):.6f}"
+            f"\nEstimated duration: {duration * 1e9:.2f} ns"
+        )
+
+
+def test_signal_duration_varying_baseline_diagnostic():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    gaussian = np.exp(
+        -0.5 * ((time - 15e-9) / 2e-9) ** 2
+    )
+
+    constant_baseline = 0.1 * np.ones_like(time)
+
+    varying_baseline = (
+        0.1 + 0.05 * (time / time[-1])
+    )
+
+    test_signals = [
+        ("No baseline", gaussian),
+        ("Constant baseline", gaussian + constant_baseline),
+        ("Slowly varying baseline", gaussian + varying_baseline),
+        ("Slowly varying baseline only", varying_baseline)
+    ]
+
+    tolerance = 1e-4
+
+    print("\nVarying baseline diagnostic")
+
+    for name, signal in test_signals:
+        duration = estimate_signal_duration(
+            signal=signal,
+            time_step=time_step,
+            tolerance=tolerance
+        )
+
+        print(
+            f"\n{name}"
+            f"\nPeak amplitude: {np.max(np.abs(signal)):.6f}"
+            f"\nEstimated duration: {duration * 1e9:.2f} ns"
+        )
+
+
+def test_signal_duration_with_constant_baseline():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    gaussian = np.exp(
+        -0.5 * ((time - 15e-9) / 2e-9) ** 2
+    )
+
+    baseline = 0.1
+    offset_signal = gaussian + baseline
+
+    original_duration = estimate_signal_duration(
+        gaussian, time_step
+    )
+
+    corrected_duration = estimate_signal_duration(
+        offset_signal,
+        time_step,
+        baseline=baseline
+    )
+
+    assert np.isclose(
+        corrected_duration,
+        original_duration
+    )
+
+
+def test_signal_duration_with_varying_baseline():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    gaussian = np.exp(
+        -0.5 * ((time - 15e-9) / 2e-9) ** 2
+    )
+
+    baseline = 0.1 + 0.05 * (time / time[-1])
+
+    offset_signal = gaussian + baseline
+
+    original_duration = estimate_signal_duration(
+        gaussian, time_step
+    )
+
+    corrected_duration = estimate_signal_duration(
+        offset_signal,
+        time_step,
+        baseline=baseline
+    )
+
+    assert np.isclose(
+        corrected_duration,
+        original_duration
+    )
+
+
+def test_signal_duration_with_zero_baseline():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    gaussian = np.exp(
+        -0.5 * ((time - 15e-9) / 2e-9) ** 2
+    )
+
+    original_duration = estimate_signal_duration(
+        gaussian, time_step
+    )
+
+    corrected_duration = estimate_signal_duration(
+        gaussian,
+        time_step,
+        baseline=0.0
+    )
+
+    assert np.isclose(
+        corrected_duration,
+        original_duration
+    )
+
+
+def test_signal_duration_rejects_mismatched_baseline_shape():
+    signal = np.ones(100)
+    baseline = np.ones(50)
+
+    with pytest.raises(ValueError, match="match signal shape"):
+        estimate_signal_duration(
+            signal,
+            time_step=0.1,
+            baseline=baseline
+        )
+
+
+def test_signal_duration_rejects_2d_baseline():
+    signal = np.ones(100)
+    baseline = np.ones((10, 10))
+
+    with pytest.raises(ValueError, match="scalar or 1D"):
+        estimate_signal_duration(
+            signal,
+            time_step=0.1,
+            baseline=baseline
+        )
+
+
+def test_signal_duration_rejects_non_finite_baseline():
+    signal = np.ones(100)
+
+    invalid_baselines = [
+        np.nan,
+        np.inf,
+        -np.inf,
+        np.array([0.1, 0.2, np.nan] + [0.1] * 97)
+    ]
+
+    for baseline in invalid_baselines:
+        with pytest.raises(ValueError, match="finite real"):
+            estimate_signal_duration(
+                signal,
+                time_step=0.1,
+                baseline=baseline
+            )
+
+
+def test_signal_duration_rejects_complex_baseline():
+    signal = np.ones(100)
+    baseline = 0.1 + 0.2j
+
+    with pytest.raises(ValueError, match="finite real"):
+        estimate_signal_duration(
+            signal,
+            time_step=0.1,
+            baseline=baseline
+        )

@@ -854,6 +854,8 @@ def estimate_impulse_response_duration_amplitude(
     return duration
 
 
+
+
 def analyze_signal_propagation(
     signal,
     time_step,
@@ -863,16 +865,52 @@ def analyze_signal_propagation(
     C,
     distance,
     tolerance=1e-4,
-    padding_factor=8
+    padding_factor=8,
+    baseline=None
 ):
     """
-    Propagate a signal through a lossy transmission line and
-    estimate the effective output duration.
+    Propagate a signal through a transmission line and estimate
+    its effective duration.
+
+    Parameters
+    ----------
+    signal : array-like
+        Input time-domain signal.
+    time_step : float
+        Time interval between consecutive samples, in seconds.
+    R : float
+        Series resistance per unit length, in ohms per metre.
+    L : float
+        Series inductance per unit length, in henries per metre.
+    G : float
+        Shunt conductance per unit length, in siemens per metre.
+    C : float
+        Shunt capacitance per unit length, in farads per metre.
+    distance : float
+        Propagation distance along the transmission line, in metres.
+    tolerance : float, optional
+        Relative amplitude threshold used for estimating signal
+        duration. Defaults to 1e-4.
+    padding_factor : int, optional
+        Zero-padding factor used during frequency-domain propagation.
+        Defaults to 8.
+    baseline : float or array-like, optional
+        Baseline of the output signal to subtract before estimating
+        its duration. Can be a scalar or a 1D array matching the
+        output signal shape. Defaults to None.
 
     Returns
     -------
-    tuple
-        (output_signal, output_duration)
+    output_signal : numpy.ndarray
+        Propagated time-domain signal.
+    output_duration : float
+        Estimated effective signal duration, in seconds.
+
+    Notes
+    -----
+    The duration is estimated using a relative amplitude threshold.
+    It represents the effective duration of the propagated waveform,
+    not necessarily its exact physical duration.
     """
 
     from src.core.analysis import estimate_signal_duration
@@ -891,7 +929,8 @@ def analyze_signal_propagation(
     output_duration = estimate_signal_duration(
         output_signal,
         time_step,
-        tolerance=tolerance
+        tolerance=tolerance,
+        baseline=baseline
     )
 
     return output_signal, output_duration

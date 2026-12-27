@@ -5,6 +5,9 @@ from src.core.frequency_domain import generate_frequency_bins
 from src.core.frequency_domain import calculate_characteristic_impedance
 from src.core.frequency_domain import calculate_propagation_transfer_function
 from src.core.frequency_domain import propagate_signal
+from src.core.frequency_domain import calculate_propagation_constant
+from src.core.frequency_domain import calculate_load_reflection
+from src.core.frequency_domain import analyze_signal_propagation
 from src.core.frequency_domain import (
     calculate_characteristic_impedance,
     calculate_load_reflection,
@@ -3987,59 +3990,24 @@ def test_analyze_signal_propagation_zero_distance():
 
 
 
+
 def test_signal_duration_vs_line_parameters_diagnostic():
     from src.core.frequency_domain import analyze_signal_propagation
     from src.core.analysis import estimate_signal_duration
 
     time_step = 0.1e-9
-    observation_window = 204.8e-6
-    sample_count = round(observation_window / time_step)
 
-    time = np.arange(sample_count) * time_step
+    observation_windows = [
+        51.2e-6,
+        102.4e-6,
+        204.8e-6
+    ]
 
     inductance = 250e-9
     capacitance = 100e-12
     conductance = 1e-6
 
     tolerance = 1e-4
-    padding_factor = 1
-
-    # Gaussian pulse
-    gaussian = np.exp(
-        -0.5 * ((time - 15e-9) / 2e-9) ** 2
-    )
-
-    # Rectangular pulse: 4 ns duration
-    rectangular = np.zeros(sample_count)
-    rectangular[
-        (time >= 13e-9) & (time <= 17e-9)
-    ] = 1.0
-
-    # Damped sinusoidal burst
-    burst_start = 13e-9
-    burst_duration = 10e-9
-    burst_frequency = 500e6
-    decay_time = 3e-9
-
-    burst = np.zeros(sample_count)
-
-    burst_mask = (
-        (time >= burst_start) &
-        (time <= burst_start + burst_duration)
-    )
-
-    burst_time = time[burst_mask] - burst_start
-
-    burst[burst_mask] = (
-        np.exp(-burst_time / decay_time) *
-        np.sin(2 * np.pi * burst_frequency * burst_time)
-    )
-
-    waveforms = [
-        ("Gaussian", gaussian),
-        ("Rectangular", rectangular),
-        ("Damped sinusoidal", burst)
-    ]
 
     test_cases = [
         (20, 10),
@@ -4049,33 +4017,139 @@ def test_signal_duration_vs_line_parameters_diagnostic():
     for resistance, length in test_cases:
 
         print(
-            f"\nR={resistance} ohm/m, "
-            f"Length={length} m"
+            f"\n{'=' * 65}"
+            f"\nR = {resistance} ohm/m | Length = {length} m"
+            f"\n{'=' * 65}"
         )
 
-        for waveform_name, signal in waveforms:
+        for observation_window in observation_windows:
 
-            input_duration = estimate_signal_duration(
-                signal,
-                time_step,
-                tolerance=tolerance
+            sample_count = round(observation_window / time_step)
+            time = np.arange(sample_count) * time_step
+
+            # Gaussian pulse
+            gaussian = np.exp(
+                -0.5 * ((time - 15e-9) / 2e-9) ** 2
             )
 
-            output_signal, output_duration = analyze_signal_propagation(
-                signal=signal,
-                time_step=time_step,
-                R=resistance,
-                L=inductance,
-                G=conductance,
-                C=capacitance,
-                distance=length,
-                tolerance=tolerance,
-                padding_factor=padding_factor
+            # Rectangular pulse
+            rectangular = np.zeros(sample_count)
+            rectangular[
+                (time >= 13e-9) & (time <= 17e-9)
+            ] = 1.0
+
+            # Damped sinusoidal burst
+            burst_start = 13e-9
+            burst_duration = 10e-9
+            burst_frequency = 500e6
+            decay_time = 3e-9
+
+            burst = np.zeros(sample_count)
+
+            burst_mask = (
+                (time >= burst_start) &
+                (time <= burst_start + burst_duration)
             )
+
+            burst_time = time[burst_mask] - burst_start
+
+            burst[burst_mask] = (
+                np.exp(-burst_time / decay_time) *
+                np.sin(2 * np.pi * burst_frequency * burst_time)
+            )
+
+            waveforms = [
+                ("Gaussian", gaussian),
+                ("Rectangular", rectangular),
+                ("Damped sinusoidal", burst)
+            ]
 
             print(
-                f"\nWaveform: {waveform_name}"
-                f"\nInput duration: {input_duration * 1e9:.2f} ns"
-                f"\nOutput duration: {output_duration * 1e9:.2f} ns"
-                f"\nOutput peak: {np.max(np.abs(output_signal)):.8f}"
+                f"\nObservation window: "
+                f"{observation_window * 1e6:.1f} us"
             )
+
+            for waveform_name, signal in waveforms:
+
+                input_duration = estimate_signal_duration(
+                    signal,
+                    time_step,
+                    tolerance=tolerance
+                )
+
+                output_signal, output_duration = analyze_signal_propagation(
+                    signal=signal,
+                    time_step=time_step,
+                    R=resistance,
+                    L=inductance,
+                    G=conductance,
+                    C=capacitance,
+                    distance=length,
+                    tolerance=tolerance,
+                    padding_factor=1
+                )
+
+                print(
+                    f"\n  Waveform: {waveform_name}"
+                    f"\n  Input duration:  {input_duration * 1e9:.2f} ns"
+                    f"\n  Output duration: {output_duration * 1e9:.2f} ns"
+                    f"\n  Output peak:     "
+                    f"{np.max(np.abs(output_signal)):.8f}"
+                )
+
+
+def test_analyze_signal_propagation_with_constant_baseline():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    signal = np.exp(-0.5 * ((time - 15e-9) / 2e-9) ** 2)
+    signal_with_baseline = signal + 0.1
+
+    _, duration_without_correction = analyze_signal_propagation(
+        signal=signal_with_baseline,
+        time_step=time_step,
+        R=0,
+        L=250e-9,
+        G=0,
+        C=100e-12,
+        distance=0,
+        padding_factor=1
+    )
+
+    _, duration_with_correction = analyze_signal_propagation(
+        signal=signal_with_baseline,
+        time_step=time_step,
+        R=0,
+        L=250e-9,
+        G=0,
+        C=100e-12,
+        distance=0,
+        padding_factor=1,
+        baseline=0.1
+    )
+
+    assert duration_with_correction < duration_without_correction
+    assert duration_with_correction == pytest.approx(17e-9)
+
+
+def test_analyze_signal_propagation_with_varying_baseline():
+    time_step = 0.1e-9
+    time = np.arange(500) * time_step
+
+    baseline = 0.05 + 0.001 * np.arange(500)
+    signal = np.exp(-0.5 * ((time - 15e-9) / 2e-9) ** 2)
+    signal_with_baseline = signal + baseline
+
+    _, duration = analyze_signal_propagation(
+        signal=signal_with_baseline,
+        time_step=time_step,
+        R=0,
+        L=250e-9,
+        G=0,
+        C=100e-12,
+        distance=0,
+        padding_factor=1,
+        baseline=baseline
+    )
+
+    assert duration == pytest.approx(17e-9)

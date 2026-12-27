@@ -54,31 +54,16 @@ def calculate_load_voltage(incident_voltage, reflection_coefficient):
 
     return incident_voltage * (1 + reflection_coefficient)
 
-
-def estimate_signal_duration(signal, time_step, tolerance=1e-4):
-    """
-    Estimate the effective duration of a signal using a relative
-    amplitude threshold.
-
-    Parameters
-    ----------
-    signal : array_like
-        One-dimensional real-valued input signal.
-    time_step : float
-        Time interval between consecutive samples, in seconds.
-    tolerance : float
-        Relative amplitude threshold with respect to the signal peak.
-
-    Returns
-    -------
-    float
-        Effective signal duration in seconds.
-    """
-
+def estimate_signal_duration(
+    signal,
+    time_step,
+    tolerance=1e-4,
+    baseline=None
+):
     signal = np.asarray(signal)
 
     if signal.ndim != 1 or signal.size == 0:
-        raise ValueError("Signal must be a non-empty one-dimensional array.")
+        raise ValueError("Signal must be a non-empty 1D array.")
 
     if not np.isrealobj(signal) or not np.all(np.isfinite(signal)):
         raise ValueError("Signal must contain finite real values.")
@@ -89,19 +74,35 @@ def estimate_signal_duration(signal, time_step, tolerance=1e-4):
     if not np.isfinite(tolerance) or not 0 < tolerance < 1:
         raise ValueError("Tolerance must be between 0 and 1.")
 
-    amplitude = np.abs(signal)
-    peak_amplitude = np.max(amplitude)
+    if baseline is not None:
+        baseline = np.asarray(baseline)
+
+        if not np.isrealobj(baseline) or not np.all(np.isfinite(baseline)):
+            raise ValueError("Baseline must contain finite real values.")
+
+        if baseline.ndim > 1:
+            raise ValueError("Baseline must be a scalar or 1D array.")
+
+        if baseline.ndim == 1 and baseline.shape != signal.shape:
+            raise ValueError("Baseline array must match signal shape.")
+
+        signal = signal - baseline
+
+    magnitude = np.abs(signal)
+
+    peak_amplitude = np.max(magnitude)
 
     if peak_amplitude == 0:
         return 0.0
 
-    significant_indices = np.flatnonzero(
-        amplitude > peak_amplitude * tolerance
-    )
+    threshold = peak_amplitude * tolerance
+
+    significant_indices = np.where(magnitude > threshold)[0]
+
+    if significant_indices.size == 0:
+        return 0.0
 
     first_index = significant_indices[0]
     last_index = significant_indices[-1]
 
-    duration = (last_index - first_index) * time_step
-
-    return duration
+    return (last_index - first_index) * time_step
